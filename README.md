@@ -6,7 +6,7 @@ A private romantic invitation featuring two electrical-themed mini-games, a nick
 
 ```bash
 npm install
-copy .env.example .env.local
+Copy-Item .env.example .env.local
 npm run dev
 ```
 
@@ -16,14 +16,15 @@ Open `http://localhost:3000`. The response and unlock flows require Supabase.
 
 1. Create a Supabase project.
 2. In the SQL Editor, run `supabase/migrations/202612050001_relationship_responses.sql`. If you already ran an earlier version, run the updated migration again to add the recipient nickname and update the unlock function.
-3. Create a strong random OTP pepper. It can be generated with:
+3. Create a strong random OTP pepper. It must be at least 32 characters. Generate one with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-4. In Project Settings, copy the project URL and service role key.
-5. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OTP_PEPPER`, and `APP_BASE_URL` in `.env.local`.
+4. In Project Settings → API Keys, copy the project URL and a **secret/service-role key**, not the publishable key.
+5. Copy `.env.example` to `.env.local` and set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OTP_PEPPER`, and `APP_BASE_URL`.
+6. Replace every blank or sample value with real values. `YOUR-RANDOM-PEPPER` is only an example and will be rejected.
 
 Never expose the service role key or pepper through `NEXT_PUBLIC_*` variables. Row Level Security blocks browser access to the private table.
 
@@ -60,8 +61,14 @@ npm run build
 
 ## Deploy to Vercel
 
-1. Push the repository to GitHub.
-2. Import it in Vercel.
-3. Add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OTP_PEPPER`, and `APP_BASE_URL`.
-4. Set `APP_BASE_URL` to the production Vercel URL.
-5. Deploy.
+1. Push the repository to GitHub and import it in Vercel.
+2. Open **Vercel → your project → Settings → Environment Variables**.
+3. Add the following variables for the **Production** environment:
+   - `SUPABASE_URL` — the Supabase project URL.
+   - `SUPABASE_SERVICE_ROLE_KEY` — the secret/service-role key, never the publishable key.
+   - `OTP_PEPPER` — a newly generated random value of at least 32 characters.
+   - `APP_BASE_URL` — the production URL, such as `https://your-project.vercel.app`.
+4. Do not prefix these names with `NEXT_PUBLIC_`. Do not reuse the example or commit `.env.local`.
+5. Save the variables, then **redeploy** the production deployment. Vercel only applies environment changes to new deployments.
+
+The API validates these variables before accepting submissions. Missing variables, placeholder secrets, or a publishable key cause a safe configuration error; the exact missing variable is logged server-side in Vercel.

@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { hashOtp } from "@/lib/otp";
+import { getServerConfigError } from "@/lib/server-config";
 import { unlockSchema } from "@/lib/validation";
 
 function genericError(status = 400) {
@@ -15,6 +16,12 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = unlockSchema.safeParse(await request.json());
     if (!parsed.success) return genericError();
+
+    const configError = getServerConfigError();
+    if (configError) {
+      console.error("Unlock service configuration error", configError);
+      return genericError(503);
+    }
 
     const otpHash = hashOtp(parsed.data.otp);
     const supabase = getSupabaseServer();

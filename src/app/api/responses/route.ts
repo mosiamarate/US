@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
+import { getServerConfigError } from "@/lib/server-config";
 import { generateOtp, hashOtp } from "@/lib/otp";
 import { invitationSchema } from "@/lib/validation";
 
@@ -11,8 +12,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Please complete every required field." }, { status: 400 });
     }
 
-    if (!process.env.OTP_PEPPER) {
-      return NextResponse.json({ error: "The response service is not configured." }, { status: 500 });
+    const configError = getServerConfigError();
+    if (configError) {
+      console.error("Response service configuration error", configError);
+      return NextResponse.json(
+        { error: "The response service isn't available yet. Please let the person who shared this link know." },
+        { status: 503 },
+      );
     }
 
     const supabase = getSupabaseServer();
