@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PROJECT: US
 
-## Getting Started
+A private romantic invitation featuring two electrical-themed mini-games, a nickname greeting, server-side response storage, and one-time OTP unlocking.
 
-First, run the development server:
+## Local setup
 
 ```bash
+npm install
+copy .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`. The response and unlock flows require Supabase.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Supabase setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Create a Supabase project.
+2. In the SQL Editor, run `supabase/migrations/202612050001_relationship_responses.sql`. If you already ran an earlier version, run the updated migration again to add the recipient nickname and update the unlock function.
+3. Create a strong random OTP pepper. It can be generated with:
 
-## Learn More
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
-To learn more about Next.js, take a look at the following resources:
+4. In Project Settings, copy the project URL and service role key.
+5. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OTP_PEPPER`, and `APP_BASE_URL` in `.env.local`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Never expose the service role key or pepper through `NEXT_PUBLIC_*` variables. Row Level Security blocks browser access to the private table.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Database migration options
 
-## Deploy on Vercel
+Use the Supabase SQL Editor, or with the Supabase CLI:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+OTP hashes are HMAC-SHA256 values stored with the pepper. Codes expire after 24 hours and are atomically consumed through `redeem_response`.
+
+## Rate limiting and retention
+
+Unlock attempts are recorded in `unlock_attempts`. The database permits at most 10 attempts per IP in a 15-minute window. Old attempt rows are cleaned while checking limits.
+
+Remove expired or redeemed records periodically with:
+
+```sql
+select public.delete_expired_responses(interval '30 days');
+```
+
+Configure a Supabase scheduled function or Vercel Cron to run this daily in production.
+
+## Test and build
+
+```bash
+npm run test
+npm run lint
+npm run build
+```
+
+## Deploy to Vercel
+
+1. Push the repository to GitHub.
+2. Import it in Vercel.
+3. Add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OTP_PEPPER`, and `APP_BASE_URL`.
+4. Set `APP_BASE_URL` to the production Vercel URL.
+5. Deploy.
